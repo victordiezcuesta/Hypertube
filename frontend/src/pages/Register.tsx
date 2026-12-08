@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent, type SubmitEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { api, type ApiError } from '../api';
 
 const emptyForm = {
@@ -71,7 +72,7 @@ export default function Register()
 			))}
 
 			{errors.form && <p className="error" role="alert">{errors.form}</p>}
-			{success && <p className="success">Account created</p>}
+			{success && <p className="success">Account created. <Link to="/login">Log in</Link></p>}
 
 			<button type="submit">Register</button>
 		</form>

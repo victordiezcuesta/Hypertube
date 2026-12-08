@@ -56,3 +56,15 @@ button {
 .success {
 	color: #1b7f3b;
 }
+
+header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+nav {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}

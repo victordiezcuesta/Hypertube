@@ -1,11 +1,8 @@
-import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 
 export default function Home()
 {
-	return (
-		<>
-			<h1>Hypertube</h1>
-			<p><Link to="/register">Register</Link></p>
-		</>
-	);
+	const { user } = useAuth();
+
+	return <h1>Welcome, {user?.first_name}</h1>;
 }
