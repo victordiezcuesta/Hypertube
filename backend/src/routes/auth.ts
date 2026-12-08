@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
+
 import { pool } from '../db/pool';
 import { validateRegister } from '../utils/validation';
+import { config } from '../config';
 
 export const authRouter = Router();
 
@@ -37,6 +40,64 @@ authRouter.post('/register', async (req, res) => {
 			return;
 		}
 
+		console.error(err);
+		res.status(500).json({ error: 'Internal error' });
+	}
+});
+
+authRouter.post('/login', async (req, res) => {
+	const { username, password } = (req.body ?? {}) as Record<string, unknown>;
+
+	if (typeof username !== 'string' || typeof password !== 'string')
+	{
+		res.status(400).json({ error: 'Username and password required' });
+		return;
+	}
+
+	try
+	{
+		const { rows } = await pool.query(
+			`SELECT id, username, email, first_name, last_name, password_hash
+			FROM users WHERE username = $1`,
+			[username],
+		);
+		const user = rows[0];
+
+		// Si el usuario no existe o solo tiene login por 42/GitHub (sin contraseña), falla igual
+		const ok = user?.password_hash
+			? await bcrypt.compare(password, user.password_hash)
+			: false;
+
+		if (!ok)
+		{
+			res.status(401).json({ error: 'Invalid username or password' });
+			return;
+		}
+
+		const token = jwt.sign({}, config.jwtSecret, {
+			subject: String(user.id),
+			expiresIn: '7d',
+		});
+
+		res.cookie('token', token, {
+			httpOnly: true,
+			sameSite: 'lax',
+			secure: config.isProd,
+			maxAge: 7 * 24 * 3600 * 1000,
+		});
+
+		res.json({
+			user: {
+				id: user.id,
+				username: user.username,
+				email: user.email,
+				first_name: user.first_name,
+				last_name: user.last_name,
+			},
+		});
+	}
+	catch (err)
+	{
 		console.error(err);
 		res.status(500).json({ error: 'Internal error' });
 	}
