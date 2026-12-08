@@ -5,8 +5,15 @@ import jwt from 'jsonwebtoken';
 import { pool } from '../db/pool';
 import { validateRegister } from '../utils/validation';
 import { config } from '../config';
+import { getUserId } from '../middleware/auth';
 
 export const authRouter = Router();
+
+const cookieOptions = {
+	httpOnly: true,
+	sameSite: 'lax' as const,
+	secure: config.isProd,
+};
 
 authRouter.post('/register', async (req, res) => {
 	const { data, errors } = validateRegister(req.body);
@@ -79,12 +86,7 @@ authRouter.post('/login', async (req, res) => {
 			expiresIn: '7d',
 		});
 
-		res.cookie('token', token, {
-			httpOnly: true,
-			sameSite: 'lax',
-			secure: config.isProd,
-			maxAge: 7 * 24 * 3600 * 1000,
-		});
+		res.cookie('token', token, { ...cookieOptions, maxAge: 7 * 24 * 3600 * 1000 });
 
 		res.json({
 			user: {
@@ -95,6 +97,37 @@ authRouter.post('/login', async (req, res) => {
 				last_name: user.last_name,
 			},
 		});
+	}
+	catch (err)
+	{
+		console.error(err);
+		res.status(500).json({ error: 'Internal error' });
+	}
+});
+
+authRouter.post('/logout', (_req, res) => {
+	res.clearCookie('token', cookieOptions);
+	res.status(204).end();
+});
+
+authRouter.get('/me', async (req, res) => {
+	const userId = getUserId(req);
+
+	// Sin sesión no es un error: devolvemos 200 con user: null
+	if (userId === null)
+	{
+		res.json({ user: null });
+		return;
+	}
+
+	try
+	{
+		const { rows } = await pool.query(
+			`SELECT id, username, email, first_name, last_name
+			FROM users WHERE id = $1`,
+			[userId],
+		);
+		res.json({ user: rows[0] ?? null });
 	}
 	catch (err)
 	{
