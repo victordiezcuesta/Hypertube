@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react';
+import { Route, Routes } from 'react-router-dom';
+import Layout from './components/Layout';
+import Home from './pages/Home';
+import Register from './pages/Register';
 
-export default function App() {
-  const [status, setStatus] = useState('loading...');
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((d) => setStatus(`${d.status} / db ${d.db}`))
-      .catch(() => setStatus('error'));
-  }, []);
-
-  return <h1>Hypertube — API: {status}</h1>;
+export default function App()
+{
+	return (
+		<Routes>
+			<Route element={<Layout />}>
+				<Route path="/" element={<Home />} />
+				<Route path="/register" element={<Register />} />
+			</Route>
+		</Routes>
+	);
 }
