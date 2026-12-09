@@ -68,7 +68,7 @@ authRouter.post('/login', async (req, res) => {
 	try
 	{
 		const { rows } = await pool.query(
-			`SELECT id, username, email, first_name, last_name, password_hash
+			`SELECT id, username, email, first_name, last_name, avatar_url, language, password_hash
 			FROM users WHERE username = $1`,
 			[username],
 		);
@@ -99,6 +99,8 @@ authRouter.post('/login', async (req, res) => {
 				email: user.email,
 				first_name: user.first_name,
 				last_name: user.last_name,
+				avatar_url: user.avatar_url,
+				language: user.language,
 			},
 		});
 	}
@@ -127,7 +129,7 @@ authRouter.get('/me', async (req, res) => {
 	try
 	{
 		const { rows } = await pool.query(
-			`SELECT id, username, email, first_name, last_name
+			`SELECT id, username, email, first_name, last_name, avatar_url, language
 			FROM users WHERE id = $1`,
 			[userId],
 		);
