@@ -8,6 +8,7 @@ import Login from './pages/Login';
 import Register from './pages/Register';
 import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
+import EditProfile from './pages/EditProfile';
 
 export default function App()
 {
@@ -21,6 +22,7 @@ export default function App()
 
 				<Route element={<ProtectedRoute />}>
 					<Route path="/" element={<Home />} />
+					<Route path="/profile" element={<EditProfile />} />
 				</Route>
 			</Route>
 		</Routes>

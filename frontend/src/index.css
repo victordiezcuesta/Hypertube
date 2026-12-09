@@ -68,3 +68,29 @@ nav {
 	align-items: center;
 	gap: 1rem;
 }
+
+.avatar {
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+.avatar-empty {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: #d4d4d8;
+	font-weight: 600;
+}
+
+.user-link {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.profile-avatar {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	margin-bottom: 1rem;
+}

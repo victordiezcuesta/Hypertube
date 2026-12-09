@@ -1,5 +1,7 @@
 import { Link, Outlet, useNavigate } from 'react-router-dom';
+
 import { useAuth } from '../context/AuthContext';
+import Avatar from './Avatar';
 
 export default function Layout()
 {
@@ -21,7 +23,10 @@ export default function Layout()
 					<nav>
 						{user ? (
 							<>
-								<span>{user.username}</span>
+								<Link to="/profile" className="user-link">
+									<Avatar url={user.avatar_url} name={user.username} size={32} />
+									{user.username}
+								</Link>
 								<button onClick={onLogout}>Logout</button>
 							</>
 						) : (

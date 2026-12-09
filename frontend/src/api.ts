@@ -8,10 +8,13 @@ export interface ApiError
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T>
 {
+	// Con FormData el navegador pone solo el Content-Type; si lo ponemos nosotros, la subida falla
+	const headers: HeadersInit = options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' };
+
 	const res = await fetch(`/api${path}`, {
 		credentials: 'include', // envía y recibe cookies (nuestro JWT)
-		headers: { 'Content-Type': 'application/json' },
 		...options,
+		headers,
 	});
 
 	if (res.status === 204) // sin contenido (logout)
