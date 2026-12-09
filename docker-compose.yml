@@ -38,6 +38,11 @@ services:
       - ./frontend:/app
       - /app/node_modules
 
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - "8025:8025"
+
 volumes:
   pgdata:
   storage:

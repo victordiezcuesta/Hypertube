@@ -14,4 +14,7 @@ export const config = {
 	frontendUrl: process.env.FRONTEND_URL ?? 'http://localhost:5173',
 	jwtSecret: required('JWT_SECRET'),
 	isProd: process.env.NODE_ENV === 'production',
+	smtpHost: process.env.SMTP_HOST ?? 'mailpit',
+	smtpPort: Number(process.env.SMTP_PORT ?? 1025),
+	mailFrom: process.env.MAIL_FROM ?? 'Hypertube <no-reply@hypertube.local>',
 };

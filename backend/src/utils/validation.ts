@@ -1,5 +1,12 @@
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 
+export const PASSWORD_ERROR = 'Min 8 characters, with upper, lower and a number';
+
+export function isValidPassword(p: string): boolean
+{
+	return p.length >= 8 && Buffer.byteLength(p) <= 72 && /[a-z]/.test(p) && /[A-Z]/.test(p) && /[0-9]/.test(p);
+}
+
 export function validateRegister(body: unknown) {
 	const b = (body ?? {}) as Record<string, unknown>;
 
@@ -25,9 +32,8 @@ export function validateRegister(body: unknown) {
 	if (!nameRe.test(data.lastName))
 		errors.lastName = 'Invalid last name';
 
-	const p = data.password;
-	if (p.length < 8 || Buffer.byteLength(p) > 72 || !/[a-z]/.test(p) || !/[A-Z]/.test(p) || !/[0-9]/.test(p))
-		errors.password = 'Min 8 characters, with upper, lower and a number';
+	if (!isValidPassword(data.password))
+		errors.password = PASSWORD_ERROR;
 
 	return { data, errors };
 }
