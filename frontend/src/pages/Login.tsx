@@ -56,6 +56,7 @@ export default function Login()
 			{error && <p className="error" role="alert">{error}</p>}
 
 			<button type="submit">Log in</button>
+			<p><Link to="/forgot-password">Forgot your password?</Link></p>
 			<p>No account? <Link to="/register">Register</Link></p>
 		</form>
 	);
