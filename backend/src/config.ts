@@ -1,4 +1,6 @@
 import dotenv from 'dotenv';
+import path from 'node:path';
+
 dotenv.config();
 
 function required(name: string): string {
@@ -17,4 +19,6 @@ export const config = {
 	smtpHost: process.env.SMTP_HOST ?? 'mailpit',
 	smtpPort: Number(process.env.SMTP_PORT ?? 1025),
 	mailFrom: process.env.MAIL_FROM ?? 'Hypertube <no-reply@hypertube.local>',
+	storageDir: process.env.STORAGE_DIR ?? '/storage',
+	avatarsDir: path.join(process.env.STORAGE_DIR ?? '/storage', 'avatars'),
 };

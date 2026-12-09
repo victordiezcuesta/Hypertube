@@ -1,16 +1,26 @@
 import express from 'express';
 import cors from 'cors'; //mecanismo de seguridad de los navegadores que permite controlar qué aplicaciones web pueden realizar peticiones a tu backend
 import cookieParser from 'cookie-parser';
+
 import { config } from './config';
 import { pool } from './db/pool';
 import { authRouter } from './routes/auth';
+import { usersRouter } from './routes/users';
 
 export const app = express();
 
 app.use(cors({ origin: config.frontendUrl, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
+
 app.use('/api/auth', authRouter);
+app.use('/api/users', usersRouter);
+app.use('/api/avatars', express.static(config.avatarsDir, { // Fotos de perfil. nosniff impide que el navegador "adivine" otro tipo de archivo
+	index: false,
+	setHeaders: (res) => {
+		res.setHeader('X-Content-Type-Options', 'nosniff');
+	},
+}));
 
 app.get('/api/health', async (_req, res) => {
 	try
