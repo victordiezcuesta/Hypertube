@@ -112,3 +112,18 @@ nav {
 	flex-direction: column;
 	gap: 0.5rem;
 }
+
+.oauth-buttons {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+
+.oauth-buttons a {
+	padding: 0.6rem;
+	text-align: center;
+	border: 1px solid #ccc;
+	border-radius: 4px;
+	text-decoration: none;
+	color: inherit;
+}

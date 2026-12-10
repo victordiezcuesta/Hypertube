@@ -1,14 +1,25 @@
 import { useState, type ChangeEvent, type SubmitEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, type ApiError } from '../api';
 import { useAuth, type User } from '../context/AuthContext';
+
+const OAUTH_ERRORS: Record<string, string> = {
+	email_taken: 'An account with that email already exists. Log in with your password.',
+	no_email: 'That account has no verified email address.',
+	oauth_state: 'The login session expired. Please try again.',
+	oauth_failed: 'Login with that provider failed. Please try again.',
+};
 
 export default function Login()
 {
 	const { user, setUser } = useAuth();
 	const navigate = useNavigate();
+
 	const [form, setForm] = useState({ username: '', password: '' });
 	const [error, setError] = useState('');
+
+	const [searchParams] = useSearchParams();
+	const oauthError = OAUTH_ERRORS[searchParams.get('error') ?? ''];
 
 	// Si ya estás logueado, no tiene sentido ver el login
 	if (user)
@@ -53,11 +64,16 @@ export default function Login()
 				<input name="password" type="password" value={form.password} onChange={onChange} required />
 			</label>
 
-			{error && <p className="error" role="alert">{error}</p>}
+			{(error || oauthError) && <p className="error" role="alert">{error || oauthError}</p>}
 
 			<button type="submit">Log in</button>
 			<p><Link to="/forgot-password">Forgot your password?</Link></p>
 			<p>No account? <Link to="/register">Register</Link></p>
+
+			<div className="oauth-buttons">
+				<a href="/api/auth/github">Log in with GitHub</a>
+				<a href="/api/auth/42">Log in with 42</a>
+			</div>
 		</form>
 	);
 }
