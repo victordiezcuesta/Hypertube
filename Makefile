@@ -1,8 +1,6 @@
 .PHONY: all up down stop logs db clean fclean re
 
-all: up
-
-up:
+all:
 	docker compose up -d --build
 
 down:
