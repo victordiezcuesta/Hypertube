@@ -23,6 +23,7 @@ export default function Layout()
 					<nav>
 						{user ? (
 							<>
+								<Link to="/users">Users</Link>
 								<Link to="/profile" className="user-link">
 									<Avatar url={user.avatar_url} name={user.username} size={32} />
 									{user.username}

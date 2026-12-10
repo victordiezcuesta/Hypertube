@@ -94,3 +94,21 @@ nav {
 	gap: 1rem;
 	margin-bottom: 1rem;
 }
+
+.profile-header {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+}
+
+.profile-header h1 {
+	margin: 0;
+}
+
+.user-list {
+	list-style: none;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
