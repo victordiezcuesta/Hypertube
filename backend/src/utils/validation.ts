@@ -5,7 +5,7 @@ export const LANGUAGES = ['en', 'es', 'fr'];
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[a-zA-Z0-9_]{3,20}$/;
-const NAME_RE = /^[\p{L}][\p{L}' -]{0,49}$/u;
+export const NAME_RE = /^[\p{L}][\p{L}' -]{0,49}$/u;
 
 const isEmail = (email: string) => email.length <= 254 && EMAIL_RE.test(email);
 

@@ -21,4 +21,8 @@ export const config = {
 	mailFrom: process.env.MAIL_FROM ?? 'Hypertube <no-reply@hypertube.local>',
 	storageDir: process.env.STORAGE_DIR ?? '/storage',
 	avatarsDir: path.join(process.env.STORAGE_DIR ?? '/storage', 'avatars'),
+	githubClientId: required('GITHUB_CLIENT_ID'),
+	githubClientSecret: required('GITHUB_CLIENT_SECRET'),
+	fortyTwoClientId: required('FT_CLIENT_ID'),
+	fortyTwoClientSecret: required('FT_CLIENT_SECRET'),
 };

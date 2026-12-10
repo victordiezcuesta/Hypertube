@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
 import crypto from 'node:crypto';
 
 import { pool } from '../db/pool';
@@ -8,14 +7,9 @@ import { validateRegister, isValidPassword, PASSWORD_ERROR } from '../utils/vali
 import { config } from '../config';
 import { getUserId } from '../middleware/auth';
 import { sendPasswordReset } from '../services/mailer';
+import { cookieOptions, startSession } from '../utils/session';
 
 export const authRouter = Router();
-
-const cookieOptions = {
-	httpOnly: true,
-	sameSite: 'lax' as const,
-	secure: config.isProd,
-};
 
 const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('hex');
 
@@ -85,13 +79,8 @@ authRouter.post('/login', async (req, res) => {
 			return;
 		}
 
-		const token = jwt.sign({}, config.jwtSecret, {
-			subject: String(user.id),
-			expiresIn: '7d',
-		});
-
-		res.cookie('token', token, { ...cookieOptions, maxAge: 7 * 24 * 3600 * 1000 });
-
+		startSession(res, user.id);
+		
 		res.json({
 			user: {
 				id: user.id,

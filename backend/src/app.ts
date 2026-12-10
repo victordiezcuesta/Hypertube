@@ -1,7 +1,9 @@
 import express from 'express';
 import cors from 'cors'; //mecanismo de seguridad de los navegadores que permite controlar qué aplicaciones web pueden realizar peticiones a tu backend
 import cookieParser from 'cookie-parser';
+import passport from 'passport';
 
+import { oauthRouter } from './routes/oauth';
 import { config } from './config';
 import { pool } from './db/pool';
 import { authRouter } from './routes/auth';
@@ -12,6 +14,7 @@ export const app = express();
 app.use(cors({ origin: config.frontendUrl, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
+app.use(passport.initialize());
 
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
@@ -21,6 +24,8 @@ app.use('/api/avatars', express.static(config.avatarsDir, { // Fotos de perfil. 
 		res.setHeader('X-Content-Type-Options', 'nosniff');
 	},
 }));
+app.use('/api/auth', authRouter);
+app.use('/api/auth', oauthRouter);
 
 app.get('/api/health', async (_req, res) => {
 	try
