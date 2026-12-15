@@ -176,3 +176,7 @@ main.wide {
 	font-size: 0.8rem;
 	color: #52525b;
 }
+
+.sentinel {
+	height: 1px;
+}
