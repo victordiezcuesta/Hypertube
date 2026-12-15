@@ -17,6 +17,7 @@ app.use(cookieParser());
 app.use(passport.initialize());
 
 app.use('/api/auth', authRouter);
+app.use('/api/auth', oauthRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/avatars', express.static(config.avatarsDir, { // Fotos de perfil. nosniff impide que el navegador "adivine" otro tipo de archivo
 	index: false,
@@ -24,8 +25,6 @@ app.use('/api/avatars', express.static(config.avatarsDir, { // Fotos de perfil. 
 		res.setHeader('X-Content-Type-Options', 'nosniff');
 	},
 }));
-app.use('/api/auth', authRouter);
-app.use('/api/auth', oauthRouter);
 
 app.get('/api/health', async (_req, res) => {
 	try

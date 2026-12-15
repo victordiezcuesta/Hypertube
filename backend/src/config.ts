@@ -25,4 +25,5 @@ export const config = {
 	githubClientSecret: required('GITHUB_CLIENT_SECRET'),
 	fortyTwoClientId: required('FT_CLIENT_ID'),
 	fortyTwoClientSecret: required('FT_CLIENT_SECRET'),
+	tmdbToken: required('TMDB_TOKEN'),
 };
