@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { api, type ApiError } from '../api';
+import FilterBar, { type Filters, type Genre } from '../components/FilterBar';
 import MovieCard, { type Movie } from '../components/MovieCard';
 
 interface MoviePage
@@ -9,10 +10,10 @@ interface MoviePage
 	totalPages: number;
 }
 
-// Guardamos el resultado junto a la búsqueda que lo originó
+// Guardamos el resultado junto a los parámetros que lo originaron
 interface Result
 {
-	query: string;
+	params: string;
 	movies: Movie[];
 	page: number; // última página cargada
 	totalPages: number;
@@ -20,37 +21,76 @@ interface Result
 	moreError: string; // fallo al cargar páginas siguientes
 }
 
+const DEFAULT_FILTERS: Filters = { sort: 'popularity:desc', genre: '', year: '', minRating: '' };
+
+// Convierte búsqueda + filtros en el texto que va después del "?" de la URL
+function buildParams(query: string, filters: Filters): string
+{
+	const params = new URLSearchParams(); // se encarga de escapar los caracteres raros
+
+	if (query)
+	{
+		params.set('query', query); // al buscar, el backend todavía no usa orden ni filtros (17.3)
+		return params.toString();
+	}
+
+	const [sort, dir] = filters.sort.split(':'); // "name:asc" -> "name" y "asc"
+	params.set('sort', sort);
+	params.set('dir', dir);
+
+	if (filters.genre)
+		params.set('genre', filters.genre);
+	if (filters.year)
+		params.set('year', filters.year);
+	if (filters.minRating)
+		params.set('minRating', filters.minRating);
+
+	return params.toString();
+}
+
 export default function Home()
 {
 	const [input, setInput] = useState(''); // lo que hay escrito en el campo
 	const [query, setQuery] = useState(''); // la búsqueda que se ha enviado
+	const [filters, setFilters] = useState(DEFAULT_FILTERS);
+	const [genres, setGenres] = useState<Genre[]>([]);
 	const [result, setResult] = useState<Result | null>(null);
 	const [loadingMore, setLoadingMore] = useState(false);
 	const sentinelRef = useRef<HTMLDivElement>(null); // el div invisible del final de la lista
 
-	// Primera página: se ejecuta al abrir la página y cada vez que cambia la búsqueda
-	useEffect(() => {
-		let ignore = false; // si el usuario busca otra cosa antes de que llegue esta respuesta, la descartamos
+	// Identifica "qué estamos viendo". Si cambia la búsqueda o un filtro, cambia este texto
+	const params = buildParams(query, filters);
 
-		api<MoviePage>(`/movies?query=${encodeURIComponent(query)}`)
+	// Los géneros se piden una sola vez, al abrir la página
+	useEffect(() => {
+		api<{ genres: Genre[] }>('/movies/genres')
+			.then((data) => setGenres(data.genres))
+			.catch(() => setGenres([])); // sin géneros el desplegable queda vacío, pero lo demás funciona
+	}, []);
+
+	// Primera página: se ejecuta al abrir la página y cada vez que cambian los parámetros
+	useEffect(() => {
+		let ignore = false; // si el usuario cambia algo antes de que llegue esta respuesta, la descartamos
+
+		api<MoviePage>(`/movies?${params}`)
 			.then((data) => {
 				if (!ignore)
-					setResult({ query, movies: data.movies, page: data.page, totalPages: data.totalPages, error: '', moreError: '' });
+					setResult({ params, movies: data.movies, page: data.page, totalPages: data.totalPages, error: '', moreError: '' });
 			})
 			.catch((err: ApiError) => {
 				if (!ignore)
-					setResult({ query, movies: [], page: 1, totalPages: 1, error: err.error ?? 'Something went wrong', moreError: '' });
+					setResult({ params, movies: [], page: 1, totalPages: 1, error: err.error ?? 'Something went wrong', moreError: '' });
 			});
 
 		return () => { ignore = true; };
-	}, [query]);
+	}, [params]);
 
-	// Cargando = todavía no tenemos el resultado de la búsqueda actual
-	const loading = result?.query !== query;
+	// Cargando = todavía no tenemos el resultado de lo que se está pidiendo ahora
+	const loading = result?.params !== params;
 
 	// ¿Quedan páginas por pedir?
 	const hasMore = result !== null
-		&& result.query === query
+		&& result.params === params
 		&& !result.error
 		&& !result.moreError
 		&& result.page < result.totalPages;
@@ -70,11 +110,11 @@ export default function Home()
 			observer.disconnect(); // una sola petición por vez
 			setLoadingMore(true);
 
-			api<MoviePage>(`/movies?query=${encodeURIComponent(query)}&page=${page + 1}`)
+			api<MoviePage>(`/movies?${params}&page=${page + 1}`)
 				.then((data) => {
 					setResult((prev) => {
-						// Si mientras tanto el usuario buscó otra cosa, descartamos esta respuesta
-						if (!prev || prev.query !== query || prev.page !== page)
+						// Si mientras tanto el usuario cambió algo, descartamos esta respuesta
+						if (!prev || prev.params !== params || prev.page !== page)
 							return prev;
 
 						// TMDb a veces repite películas entre páginas: las filtramos para no duplicar
@@ -86,7 +126,7 @@ export default function Home()
 				})
 				.catch((err: ApiError) => {
 					setResult((prev) => {
-						if (!prev || prev.query !== query || prev.page !== page)
+						if (!prev || prev.params !== params || prev.page !== page)
 							return prev;
 						return { ...prev, moreError: err.error ?? 'Something went wrong' };
 					});
@@ -96,7 +136,7 @@ export default function Home()
 
 		observer.observe(node);
 		return () => observer.disconnect();
-	}, [result, query, hasMore, loadingMore]);
+	}, [result, params, hasMore, loadingMore]);
 
 	function onSubmit(e: SubmitEvent<HTMLFormElement>)
 	{
@@ -118,7 +158,9 @@ export default function Home()
 				<button type="submit">Search</button>
 			</form>
 
-			<h1>{query ? `Results for "${query}"` : 'Popular movies'}</h1>
+			<FilterBar filters={filters} genres={genres} disabled={query !== ''} onChange={setFilters} />
+
+			<h1>{query ? `Results for "${query}"` : 'Movies'}</h1>
 
 			{loading && <p>Loading...</p>}
 			{!loading && result?.error && <p className="error" role="alert">{result.error}</p>}
