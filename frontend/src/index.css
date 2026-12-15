@@ -127,3 +127,52 @@ nav {
 	text-decoration: none;
 	color: inherit;
 }
+
+main.wide {
+	max-width: 1100px;
+}
+
+.search {
+	flex-direction: row;
+}
+
+.search input {
+	flex: 1;
+}
+
+.movie-grid {
+	list-style: none;
+	padding: 0;
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: 1rem;
+}
+
+.movie-card img,
+.no-poster {
+	width: 100%;
+	aspect-ratio: 2 / 3;
+	object-fit: cover;
+	border-radius: 6px;
+	background: #d4d4d8;
+	display: block;
+}
+
+.no-poster {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	color: #52525b;
+	font-size: 0.875rem;
+}
+
+.movie-title {
+	margin: 0.5rem 0 0.25rem;
+	font-size: 0.95rem;
+}
+
+.movie-meta {
+	margin: 0;
+	font-size: 0.8rem;
+	color: #52525b;
+}

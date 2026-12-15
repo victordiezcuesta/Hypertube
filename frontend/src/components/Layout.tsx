@@ -1,4 +1,4 @@
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../context/AuthContext';
 import Avatar from './Avatar';
@@ -7,6 +7,7 @@ export default function Layout()
 {
 	const { user, loading, logout } = useAuth();
 	const navigate = useNavigate();
+	const { pathname } = useLocation();
 
 	async function onLogout()
 	{
@@ -39,7 +40,7 @@ export default function Layout()
 					</nav>
 				)}
 			</header>
-			<main>
+			<main className={pathname === '/' ? 'wide' : undefined}>
 				<Outlet />
 			</main>
 			<footer>Hypertube — 42 Madrid</footer>
