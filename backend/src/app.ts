@@ -8,6 +8,7 @@ import { config } from './config';
 import { pool } from './db/pool';
 import { authRouter } from './routes/auth';
 import { usersRouter } from './routes/users';
+import { moviesRouter } from './routes/movies';
 
 export const app = express();
 
@@ -19,12 +20,13 @@ app.use(passport.initialize());
 app.use('/api/auth', authRouter);
 app.use('/api/auth', oauthRouter);
 app.use('/api/users', usersRouter);
-app.use('/api/avatars', express.static(config.avatarsDir, { // Fotos de perfil. nosniff impide que el navegador "adivine" otro tipo de archivo
+app.use('/api/avatars', express.static(config.avatarsDir, { //Fotos de perfil
 	index: false,
 	setHeaders: (res) => {
-		res.setHeader('X-Content-Type-Options', 'nosniff');
+		res.setHeader('X-Content-Type-Options', 'nosniff'); //nosniff impide que el navegador "adivine" otro tipo de archivo
 	},
 }));
+app.use('/api/movies', moviesRouter);
 
 app.get('/api/health', async (_req, res) => {
 	try
