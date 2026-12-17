@@ -1,5 +1,18 @@
 import { pool } from '../db/pool';
-import type { SourceMovie } from './archive';
+import { getPopularArchive, type SourceMovie } from './archive';
+import type { SortDir, SortKey } from './tmdb';
+
+const PAGE_SIZE = 20;
+
+// Lista cerrada de columnas: nunca metemos en el SQL texto del usuario
+const SORT_COLUMNS: Record<SortKey, string> = {
+	popularity: 'downloads',
+	name: 'lower(title)',
+	rating: 'imdb_rating',
+	year: 'year',
+};
+
+let catalogSync: Promise<void> | null = null;
 
 // Guarda las películas de una fuente. Si ya estaban, actualiza sus datos
 export async function saveMovies(movies: SourceMovie[])
@@ -18,4 +31,46 @@ export async function saveMovies(movies: SourceMovie[])
 			[m.source, m.sourceId, m.title, m.year, m.downloads, m.poster, m.torrentUrl],
 		);
 	}
+}
+
+// Importa el catálogo una sola vez por arranque del backend
+export function syncCatalog()
+{
+	if (!catalogSync)
+	{
+		catalogSync = getPopularArchive().then(saveMovies).catch((err) => {
+			console.error(err);
+			catalogSync = null; // si falla, se reintenta en la siguiente visita
+		});
+	}
+	return catalogSync;
+}
+
+interface ListOptions
+{
+	page: number;
+	sort: SortKey;
+	dir: SortDir;
+	query: string;
+	year?: number;
+	minRating?: number;
+}
+
+export async function listMovies(o: ListOptions)
+{
+	const where = `WHERE ($1 = '' OR position(lower($1) in lower(title)) > 0)
+		AND ($2::int IS NULL OR year = $2)
+		AND ($3::numeric IS NULL OR imdb_rating >= $3)`;
+	const values = [o.query, o.year ?? null, o.minRating ?? null];
+
+	const count = await pool.query(`SELECT count(*)::int AS total FROM movies ${where}`, values);
+	const { rows } = await pool.query(
+		`SELECT id, title, year, imdb_rating::float8 AS rating, poster
+		FROM movies ${where}
+		ORDER BY ${SORT_COLUMNS[o.sort]} ${o.dir === 'asc' ? 'ASC' : 'DESC'} NULLS LAST, id
+		LIMIT ${PAGE_SIZE} OFFSET $4`,
+		[...values, (o.page - 1) * PAGE_SIZE],
+	);
+
+	return { movies: rows, page: o.page, totalPages: Math.ceil(count.rows[0].total / PAGE_SIZE) };
 }

@@ -1,5 +1,4 @@
 const SEARCH_URL = 'https://archive.org/advancedsearch.php';
-const PAGE_SIZE = 20;
 
 // Solo largometrajes marcados como dominio público
 const BASE_QUERY = 'collection:(feature_films) AND mediatype:(movies) AND licenseurl:(*publicdomain*)';
@@ -46,7 +45,7 @@ function toMovie(d: ArchiveDoc): SourceMovie
 	};
 }
 
-export async function getPopularArchive(page = 1): Promise<SourceMovie[]>
+export async function getPopularArchive(rows = 200): Promise<SourceMovie[]>
 {
 	const url = new URL(SEARCH_URL);
 	url.searchParams.set('q', BASE_QUERY);
@@ -54,8 +53,8 @@ export async function getPopularArchive(page = 1): Promise<SourceMovie[]>
 	for (const field of ['identifier', 'title', 'year', 'downloads'])
 		url.searchParams.append('fl[]', field);
 	url.searchParams.set('sort[]', 'downloads desc');
-	url.searchParams.set('rows', String(PAGE_SIZE));
-	url.searchParams.set('page', String(page));
+	url.searchParams.set('rows', String(rows));
+	url.searchParams.set('page', '1');
 	url.searchParams.set('output', 'json');
 
 	const res = await fetch(url, { signal: AbortSignal.timeout(10000) });

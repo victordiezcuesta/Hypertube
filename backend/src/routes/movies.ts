@@ -1,7 +1,8 @@
 import { Router } from 'express';
 
 import { requireAuth } from '../middleware/auth';
-import { discoverMovies, getGenres, searchMovies, type SortDir, type SortKey } from '../services/tmdb';
+import { getGenres, type SortDir, type SortKey } from '../services/tmdb';
+import { listMovies, syncCatalog } from '../services/library';
 
 export const moviesRouter = Router();
 
@@ -85,7 +86,7 @@ moviesRouter.get('/', async (req, res) => {
 	}
 
 	// Orden y filtros (de momento solo se aplican al explorar, sin búsqueda)
-	const sort = parseChoice(req.query.sort, SORTS, 'popularity');
+	const sort = parseChoice(req.query.sort, SORTS, query ? 'name' : 'popularity');
 	const dir = parseChoice(req.query.dir, DIRS, sort === 'name' ? 'asc' : 'desc');
 	const genre = parseNumber(req.query.genre, 1, 100000, true);
 	const year = parseNumber(req.query.year, MIN_YEAR, MAX_YEAR, true);
@@ -119,19 +120,12 @@ moviesRouter.get('/', async (req, res) => {
 
 	try
 	{
-		if (!query)
-		{
-			res.json(await discoverMovies({ page, sort, dir, genre, year, minRating }));
-			return;
-		}
-
-		const result = await searchMovies(query, page);
-		result.movies.sort((a, b) => a.title.localeCompare(b.title)); // el subject pide los resultados de búsqueda por nombre
-		res.json(result);
+		await syncCatalog();
+		res.json(await listMovies({ page, sort, dir, query, year, minRating }));
 	}
 	catch (err)
 	{
 		console.error(err);
-		res.status(502).json({ error: 'Could not reach the movie service' });
+		res.status(500).json({ error: 'Internal error' });
 	}
 });

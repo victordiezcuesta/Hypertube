@@ -1,7 +1,7 @@
 // Misma forma que devuelve el backend
 export interface Movie
 {
-	tmdbId: number;
+	id: number;
 	title: string;
 	year: number | null;
 	rating: number | null;

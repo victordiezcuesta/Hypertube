@@ -118,8 +118,8 @@ export default function Home()
 							return prev;
 
 						// TMDb a veces repite películas entre páginas: las filtramos para no duplicar
-						const known = new Set(prev.movies.map((m) => m.tmdbId));
-						const fresh = data.movies.filter((m) => !known.has(m.tmdbId));
+						const known = new Set(prev.movies.map((m) => m.id));
+						const fresh = data.movies.filter((m) => !known.has(m.id));
 
 						return { ...prev, movies: [...prev.movies, ...fresh], page: data.page, totalPages: data.totalPages };
 					});
@@ -170,7 +170,7 @@ export default function Home()
 				<>
 					<ul className="movie-grid">
 						{result.movies.map((m) => (
-							<MovieCard key={m.tmdbId} movie={m} />
+							<MovieCard key={m.id} movie={m} />
 						))}
 					</ul>
 
