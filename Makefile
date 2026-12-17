@@ -21,4 +21,4 @@ clean:
 fclean:
 	docker compose down -v --remove-orphans --rmi local
 
-re: fclean up
+re: fclean all

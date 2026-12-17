@@ -31,6 +31,8 @@ CREATE TABLE movies (
   source_id TEXT NOT NULL,
   title TEXT NOT NULL,
   year INT,
+  poster TEXT,
+  downloads INT NOT NULL DEFAULT 0,
   imdb_rating NUMERIC(3,1),
   torrent_url TEXT,
   file_path TEXT,
