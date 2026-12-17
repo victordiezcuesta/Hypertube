@@ -1,6 +1,6 @@
 import { pool } from '../db/pool';
 import { getPopularArchive, type SourceMovie } from './archive';
-import type { SortDir, SortKey } from './tmdb';
+import { findMovie, type SortDir, type SortKey } from './tmdb';
 
 const PAGE_SIZE = 20;
 
@@ -26,11 +26,36 @@ export async function saveMovies(movies: SourceMovie[])
 				title = EXCLUDED.title,
 				year = EXCLUDED.year,
 				downloads = EXCLUDED.downloads,
-				poster = EXCLUDED.poster,
 				torrent_url = EXCLUDED.torrent_url`,
 			[m.source, m.sourceId, m.title, m.year, m.downloads, m.poster, m.torrentUrl],
 		);
 	}
+}
+
+async function enrichMovie(m: { id: number; title: string; year: number | null })
+{
+	try
+	{
+		const found = await findMovie(m.title, m.year);
+		await pool.query(
+			`UPDATE movies SET imdb_rating = $1, poster = COALESCE($2, poster), genre_ids = $3, tmdb_checked = true
+			WHERE id = $4`,
+			[found?.rating ?? null, found?.poster ?? null, found?.genreIds ?? [], m.id],
+		);
+	}
+	catch (err)
+	{
+		console.error(err); // queda sin marcar y se reintentará
+	}
+}
+
+// Completa las películas pendientes, de 5 en 5 para no saturar TMDb
+async function enrichMovies()
+{
+	const { rows } = await pool.query('SELECT id, title, year FROM movies WHERE NOT tmdb_checked');
+
+	for (let i = 0; i < rows.length; i += 5)
+		await Promise.all(rows.slice(i, i + 5).map(enrichMovie));
 }
 
 // Importa el catálogo una sola vez por arranque del backend
@@ -38,7 +63,7 @@ export function syncCatalog()
 {
 	if (!catalogSync)
 	{
-		catalogSync = getPopularArchive().then(saveMovies).catch((err) => {
+		catalogSync = getPopularArchive().then(saveMovies).then(enrichMovies).catch((err) => {
 			console.error(err);
 			catalogSync = null; // si falla, se reintenta en la siguiente visita
 		});
@@ -54,15 +79,16 @@ interface ListOptions
 	query: string;
 	year?: number;
 	minRating?: number;
+	genre?: number;
 }
 
 export async function listMovies(o: ListOptions)
 {
 	const where = `WHERE ($1 = '' OR position(lower($1) in lower(title)) > 0)
 		AND ($2::int IS NULL OR year = $2)
-		AND ($3::numeric IS NULL OR imdb_rating >= $3)`;
-	const values = [o.query, o.year ?? null, o.minRating ?? null];
-
+		AND ($3::numeric IS NULL OR imdb_rating >= $3)
+		AND ($4::int IS NULL OR $4 = ANY(genre_ids))`;
+	const values = [o.query, o.year ?? null, o.minRating ?? null, o.genre ?? null];
 	const count = await pool.query(`SELECT count(*)::int AS total FROM movies ${where}`, values);
 	const { rows } = await pool.query(
 		`SELECT id, title, year, imdb_rating::float8 AS rating, poster

@@ -121,7 +121,7 @@ moviesRouter.get('/', async (req, res) => {
 	try
 	{
 		await syncCatalog();
-		res.json(await listMovies({ page, sort, dir, query, year, minRating }));
+		res.json(await listMovies({ page, sort, dir, query, genre, year, minRating }));
 	}
 	catch (err)
 	{

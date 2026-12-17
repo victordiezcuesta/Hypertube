@@ -30,6 +30,7 @@ SCRIPT_NAME="$(basename "$0")"
 		! -name "$SCRIPT_NAME" \
 		! -name "subject.txt" \
 		! -name "README.md" \
+		! -name ".env" \
 		! -path "./frontend/public/icons.svg" \
 		! -path "./frontend/public/favicon.svg" \
 		! -path "./frontend/src/assets/hero.png" \

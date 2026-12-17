@@ -33,6 +33,8 @@ CREATE TABLE movies (
   year INT,
   poster TEXT,
   downloads INT NOT NULL DEFAULT 0,
+  genre_ids INT[] NOT NULL DEFAULT '{}',
+  tmdb_checked BOOLEAN NOT NULL DEFAULT false,
   imdb_rating NUMERIC(3,1),
   torrent_url TEXT,
   file_path TEXT,

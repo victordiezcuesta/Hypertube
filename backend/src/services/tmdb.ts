@@ -1,54 +1,10 @@
 import { config } from '../config';
 
 const BASE_URL = 'https://api.themoviedb.org/3';
-const IMAGE_URL = 'https://image.tmdb.org/t/p/w342'; // w342 = portada de 342px de ancho
-const MIN_VOTES = 100; // descarta películas casi sin votos (ver nota del paso 17)
-
-const SORT_FIELDS: Record<SortKey, string> = {
-	popularity: 'popularity',
-	name: 'original_title', //tmdb ordena por nombre en ingles
-	rating: 'vote_average',
-	year: 'primary_release_date',
-};
-
-let genresCache: Genre[] | null = null; // la lista de géneros casi nunca cambia, la pedimos una vez y la guardamos
+const IMAGE_URL = 'https://image.tmdb.org/t/p/w342';
 
 export type SortKey = 'popularity' | 'name' | 'rating' | 'year';
 export type SortDir = 'asc' | 'desc';
-
-// Lo que devuelve TMDb (solo los campos que usamos)
-interface TmdbMovie
-{
-	id: number;
-	title: string;
-	release_date?: string;
-	vote_average: number;
-	poster_path: string | null;
-}
-
-interface TmdbPage
-{
-	results: TmdbMovie[];
-	page: number;
-	total_pages: number;
-}
-
-// Lo que usará el resto de nuestra app (ya limpio)
-export interface MovieSummary
-{
-	tmdbId: number;
-	title: string;
-	year: number | null;
-	rating: number | null;
-	poster: string | null;
-}
-
-export interface MoviePage
-{
-	movies: MovieSummary[];
-	page: number;
-	totalPages: number;
-}
 
 export interface Genre
 {
@@ -56,29 +12,27 @@ export interface Genre
 	name: string;
 }
 
-export interface BrowseOptions
+interface TmdbMovie
 {
-	page: number;
-	sort: SortKey;
-	dir: SortDir;
-	genre?: number;
-	year?: number;
-	minRating?: number;
+	title: string;
+	original_title: string;
+	release_date?: string;
+	vote_average: number;
+	poster_path: string | null;
+	genre_ids: number[];
 }
 
-// Hace la petición a TMDb con nuestro token
-async function tmdb<T>(path: string, params: Record<string, string | number | boolean> = {}): Promise<T>
+let genresCache: Genre[] | null = null;
+
+async function tmdb<T>(path: string, params: Record<string, string> = {}): Promise<T>
 {
 	const url = new URL(BASE_URL + path);
 	for (const [key, value] of Object.entries(params))
-		url.searchParams.set(key, String(value));
+		url.searchParams.set(key, value);
 
 	const res = await fetch(url, {
-		headers: {
-			Authorization: `Bearer ${config.tmdbToken}`,
-			accept: 'application/json',
-		},
-		signal: AbortSignal.timeout(8000), // si TMDb no contesta en 8 s, fallamos en vez de quedarnos colgados
+		headers: { Authorization: `Bearer ${config.tmdbToken}`, accept: 'application/json' },
+		signal: AbortSignal.timeout(8000),
 	});
 
 	if (!res.ok)
@@ -87,67 +41,41 @@ async function tmdb<T>(path: string, params: Record<string, string | number | bo
 	return (await res.json()) as T;
 }
 
-// Convierte una película de TMDb en nuestro formato
-function toSummary(m: TmdbMovie): MovieSummary
+// Deja solo letras y números en minúscula, para comparar títulos
+function normalize(title: string)
 {
-	const year = Number((m.release_date ?? '').slice(0, 4));
+	return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+// Busca la ficha de una película. Devuelve null si no hay una que coincida
+export async function findMovie(title: string, year: number | null)
+{
+	const clean = title.replace(/\(.*?\)|\[.*?\]/g, '').trim(); // quita "(1968)" y similares
+	if (!clean)
+		return null;
+
+	const data = await tmdb<{ results: TmdbMovie[] }>('/search/movie', { query: clean, include_adult: 'false' });
+	const wanted = normalize(clean);
+
+	const match = data.results.find((m) => {
+		const sameTitle = normalize(m.title) === wanted || normalize(m.original_title) === wanted;
+		const released = Number((m.release_date ?? '').slice(0, 4));
+		return sameTitle && (year === null || Math.abs(released - year) <= 1);
+	});
+
+	if (!match)
+		return null;
 
 	return {
-		tmdbId: m.id,
-		title: m.title,
-		year: Number.isInteger(year) && year > 0 ? year : null,
-		rating: m.vote_average > 0 ? Math.round(m.vote_average * 10) / 10 : null, // 0 = sin votos
-		poster: m.poster_path ? `${IMAGE_URL}${m.poster_path}` : null,
+		rating: match.vote_average > 0 ? Math.round(match.vote_average * 10) / 10 : null,
+		poster: match.poster_path ? `${IMAGE_URL}${match.poster_path}` : null,
+		genreIds: match.genre_ids,
 	};
-}
-
-function toPage(data: TmdbPage): MoviePage
-{
-	return {
-		movies: data.results.map(toSummary),
-		page: data.page,
-		totalPages: Math.min(data.total_pages, 500), // TMDb no deja pasar de la página 500
-	};
-}
-
-export async function searchMovies(query: string, page = 1): Promise<MoviePage>
-{
-	const data = await tmdb<TmdbPage>('/search/movie', { query, page, include_adult: false });
-	return toPage(data);
-}
-
-export async function getPopularMovies(page = 1): Promise<MoviePage>
-{
-	const data = await tmdb<TmdbPage>('/movie/popular', { page });
-	return toPage(data);
-}
-
-// Explorar con orden y filtros. El orden es global, no solo dentro de la página
-export async function discoverMovies(o: BrowseOptions): Promise<MoviePage>
-{
-	const params: Record<string, string | number | boolean> = {
-		page: o.page,
-		include_adult: false,
-		sort_by: `${SORT_FIELDS[o.sort]}.${o.dir}`,
-		'vote_count.gte': MIN_VOTES,
-	};
-
-	if (o.genre)
-		params.with_genres = o.genre;
-	if (o.year)
-		params.primary_release_year = o.year;
-	if (o.minRating)
-		params['vote_average.gte'] = o.minRating;
-
-	return toPage(await tmdb<TmdbPage>('/discover/movie', params));
 }
 
 export async function getGenres(): Promise<Genre[]>
 {
 	if (!genresCache)
-	{
-		const data = await tmdb<{ genres: Genre[] }>('/genre/movie/list');
-		genresCache = data.genres;
-	}
+		genresCache = (await tmdb<{ genres: Genre[] }>('/genre/movie/list')).genres;
 	return genresCache;
 }
