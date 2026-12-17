@@ -4,9 +4,9 @@ const BASE_URL = 'https://api.themoviedb.org/3';
 const IMAGE_URL = 'https://image.tmdb.org/t/p/w342'; // w342 = portada de 342px de ancho
 const MIN_VOTES = 100; // descarta películas casi sin votos (ver nota del paso 17)
 
-const SORT_FIELDS: Record<SortKey, string> = { // Nuestro nombre de criterio -> el campo de TMDb
+const SORT_FIELDS: Record<SortKey, string> = {
 	popularity: 'popularity',
-	name: 'original_title', // TMDb ordena por el título original, no por el traducido
+	name: 'original_title', //tmdb ordena por nombre en ingles
 	rating: 'vote_average',
 	year: 'primary_release_date',
 };
