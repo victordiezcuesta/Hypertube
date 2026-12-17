@@ -19,7 +19,6 @@ interface FilterBarProps
 {
 	filters: Filters;
 	genres: Genre[];
-	disabled: boolean;
 	onChange: (filters: Filters) => void;
 }
 
@@ -36,7 +35,7 @@ const RATINGS = [5, 6, 7, 8, 9];
 const currentYear = new Date().getFullYear();
 const YEARS = Array.from({ length: currentYear - 1899 }, (_, i) => currentYear - i);
 
-export default function FilterBar({ filters, genres, disabled, onChange }: FilterBarProps)
+export default function FilterBar({ filters, genres, onChange }: FilterBarProps)
 {
 	// Un solo manejador para los cuatro desplegables: el atributo name dice cuál ha cambiado
 	function onSelect(e: ChangeEvent<HTMLSelectElement>)
@@ -46,7 +45,7 @@ export default function FilterBar({ filters, genres, disabled, onChange }: Filte
 
 	return (
 		<>
-			<fieldset className="filters" disabled={disabled}>
+			<fieldset className="filters" >
 				<label>
 					Sort by
 					<select name="sort" value={filters.sort} onChange={onSelect}>
@@ -87,7 +86,7 @@ export default function FilterBar({ filters, genres, disabled, onChange }: Filte
 				</label>
 			</fieldset>
 
-			{disabled && <p className="filters-note">Sort and filters are not available while searching.</p>}
+			{<p className="filters-note">Sort and filters are not available while searching.</p>}
 		</>
 	);
 }

@@ -141,7 +141,13 @@ export default function Home()
 	function onSubmit(e: SubmitEvent<HTMLFormElement>)
 	{
 		e.preventDefault();
-		setQuery(input.trim());
+		const next = input.trim();
+
+		if (next && !query)
+			setFilters({ ...filters, sort: 'name:asc' });
+		if (!next && query)
+			setFilters({ ...filters, sort: 'popularity:desc' });
+		setQuery(next);
 	}
 
 	return (
@@ -158,7 +164,7 @@ export default function Home()
 				<button type="submit">Search</button>
 			</form>
 
-			<FilterBar filters={filters} genres={genres} disabled={query !== ''} onChange={setFilters} />
+			<FilterBar filters={filters} genres={genres} onChange={setFilters} />
 
 			<h1>{query ? `Results for "${query}"` : 'Movies'}</h1>
 

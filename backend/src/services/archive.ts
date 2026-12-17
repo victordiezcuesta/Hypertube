@@ -44,17 +44,20 @@ function toMovie(d: ArchiveDoc): SourceMovie
 		torrentUrl: `https://archive.org/download/${id}/${id}_archive.torrent`,
 	};
 }
+// Separa el texto en palabras. Así quitamos símbolos que archive.org trataría como órdenes
+export function toWords(text: string): string[]
+{
+	return text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+}
 
-export async function getPopularArchive(rows = 200): Promise<SourceMovie[]>
+async function fetchArchive(q: string, rows: number): Promise<SourceMovie[]>
 {
 	const url = new URL(SEARCH_URL);
-	url.searchParams.set('q', BASE_QUERY);
-	// "fl[]" se repite una vez por cada campo que queremos, por eso append y no set
+	url.searchParams.set('q', q);
 	for (const field of ['identifier', 'title', 'year', 'downloads'])
 		url.searchParams.append('fl[]', field);
 	url.searchParams.set('sort[]', 'downloads desc');
 	url.searchParams.set('rows', String(rows));
-	url.searchParams.set('page', '1');
 	url.searchParams.set('output', 'json');
 
 	const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
@@ -63,4 +66,18 @@ export async function getPopularArchive(rows = 200): Promise<SourceMovie[]>
 
 	const data = (await res.json()) as ArchiveResponse;
 	return data.response.docs.map(toMovie);
+}
+
+export function getPopularArchive()
+{
+	return fetchArchive(BASE_QUERY, 200);
+}
+
+export async function searchArchive(query: string)
+{
+	const words = toWords(query);
+	if (words.length === 0)
+		return [];
+
+	return fetchArchive(`${BASE_QUERY} AND title:(${words.join(' AND ')})`, 50);
 }

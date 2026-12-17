@@ -1,6 +1,6 @@
 import { pool } from '../db/pool';
-import { getPopularArchive, type SourceMovie } from './archive';
 import { findMovie, type SortDir, type SortKey } from './tmdb';
+import { getPopularArchive, searchArchive, toWords, type SourceMovie } from './archive';
 
 const PAGE_SIZE = 20;
 
@@ -13,6 +13,17 @@ const SORT_COLUMNS: Record<SortKey, string> = {
 };
 
 let catalogSync: Promise<void> | null = null;
+
+interface ListOptions
+{
+	page: number;
+	sort: SortKey;
+	dir: SortDir;
+	query: string;
+	year?: number;
+	minRating?: number;
+	genre?: number;
+}
 
 // Guarda las películas de una fuente. Si ya estaban, actualiza sus datos
 export async function saveMovies(movies: SourceMovie[])
@@ -71,30 +82,36 @@ export function syncCatalog()
 	return catalogSync;
 }
 
-interface ListOptions
+// Trae de la fuente lo que coincida con la búsqueda y lo guarda
+export async function searchSources(query: string)
 {
-	page: number;
-	sort: SortKey;
-	dir: SortDir;
-	query: string;
-	year?: number;
-	minRating?: number;
-	genre?: number;
+	try
+	{
+		await saveMovies(await searchArchive(query));
+		await enrichMovies();
+	}
+	catch (err)
+	{
+		console.error(err); // si la fuente falla, se busca en lo que ya tenemos
+	}
 }
 
 export async function listMovies(o: ListOptions)
 {
-	const where = `WHERE ($1 = '' OR position(lower($1) in lower(title)) > 0)
+	const where = `WHERE NOT EXISTS (SELECT 1 FROM unnest($1::text[]) AS w WHERE position(w in lower(title)) = 0)
 		AND ($2::int IS NULL OR year = $2)
 		AND ($3::numeric IS NULL OR imdb_rating >= $3)
 		AND ($4::int IS NULL OR $4 = ANY(genre_ids))`;
-	const values = [o.query, o.year ?? null, o.minRating ?? null, o.genre ?? null];
+	const words = toWords(o.query);
+	if (o.query && words.length === 0)
+		words.push(o.query.toLowerCase()); // búsqueda solo con símbolos
+	const values = [words, o.year ?? null, o.minRating ?? null, o.genre ?? null];
 	const count = await pool.query(`SELECT count(*)::int AS total FROM movies ${where}`, values);
 	const { rows } = await pool.query(
 		`SELECT id, title, year, imdb_rating::float8 AS rating, poster
 		FROM movies ${where}
 		ORDER BY ${SORT_COLUMNS[o.sort]} ${o.dir === 'asc' ? 'ASC' : 'DESC'} NULLS LAST, id
-		LIMIT ${PAGE_SIZE} OFFSET $4`,
+		LIMIT ${PAGE_SIZE} OFFSET $5`,
 		[...values, (o.page - 1) * PAGE_SIZE],
 	);
 

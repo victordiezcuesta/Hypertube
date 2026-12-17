@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 import { requireAuth } from '../middleware/auth';
 import { getGenres, type SortDir, type SortKey } from '../services/tmdb';
-import { listMovies, syncCatalog } from '../services/library';
+import { listMovies, syncCatalog, searchSources } from '../services/library';
 
 export const moviesRouter = Router();
 
@@ -121,6 +121,8 @@ moviesRouter.get('/', async (req, res) => {
 	try
 	{
 		await syncCatalog();
+		if (query && page === 1)
+			await searchSources(query);
 		res.json(await listMovies({ page, sort, dir, query, genre, year, minRating }));
 	}
 	catch (err)
