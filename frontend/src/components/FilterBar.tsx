@@ -85,8 +85,6 @@ export default function FilterBar({ filters, genres, onChange }: FilterBarProps)
 					</select>
 				</label>
 			</fieldset>
-
-			{<p className="filters-note">Sort and filters are not available while searching.</p>}
 		</>
 	);
 }

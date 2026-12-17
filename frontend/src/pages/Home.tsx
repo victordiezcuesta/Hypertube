@@ -29,10 +29,7 @@ function buildParams(query: string, filters: Filters): string
 	const params = new URLSearchParams(); // se encarga de escapar los caracteres raros
 
 	if (query)
-	{
-		params.set('query', query); // al buscar, el backend todavía no usa orden ni filtros (17.3)
-		return params.toString();
-	}
+		params.set('query', query);
 
 	const [sort, dir] = filters.sort.split(':'); // "name:asc" -> "name" y "asc"
 	params.set('sort', sort);
