@@ -140,3 +140,9 @@ export async function totalSize(gid: string): Promise<number>
 	const files = await rpc<{ path: string; length: string }[]>('aria2.getFiles', [gid]);
 	return files.reduce((sum, f) => sum + Number(f.length), 0);
 }
+
+// Reanuda una descarga que estaba en pausa
+export async function resume(gid: string): Promise<void>
+{
+	await rpc('aria2.unpause', [gid]);
+}
