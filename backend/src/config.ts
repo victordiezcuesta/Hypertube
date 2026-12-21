@@ -27,4 +27,5 @@ export const config = {
 	fortyTwoClientSecret: required('FT_CLIENT_SECRET'),
 	tmdbToken: required('TMDB_TOKEN'),
 	maxStorageBytes: Number(process.env.MAX_STORAGE_GB ?? 5) * 1024 ** 3,
+	aria2Secret: required('ARIA2_SECRET'),
 };
