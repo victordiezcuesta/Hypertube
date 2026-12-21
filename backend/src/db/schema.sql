@@ -39,6 +39,8 @@ CREATE TABLE movies (
   torrent_url TEXT,
   file_path TEXT,
   last_watched_at TIMESTAMPTZ,
+  synopsis TEXT,
+  imdb_id TEXT,
   UNIQUE (source, source_id)
 );
 
