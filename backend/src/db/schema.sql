@@ -41,6 +41,7 @@ CREATE TABLE movies (
   last_watched_at TIMESTAMPTZ,
   synopsis TEXT,
   imdb_id TEXT,
+  tmdb_popularity NUMERIC,
   UNIQUE (source, source_id)
 );
 

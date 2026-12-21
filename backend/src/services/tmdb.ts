@@ -18,6 +18,7 @@ export interface TmdbMatch
 	poster: string | null;
 	genreIds: number[];
 	year: number | null;
+	popularity: number | null;
 }
 
 interface TmdbMovie
@@ -28,6 +29,7 @@ interface TmdbMovie
 	vote_average: number;
 	poster_path: string | null;
 	genre_ids: number[];
+	popularity: number;
 }
 
 let genresCache: Genre[] | null = null;
@@ -63,6 +65,7 @@ function toMatch(m: TmdbMovie): TmdbMatch
 		poster: m.poster_path ? `${IMAGE_URL}${m.poster_path}` : null,
 		genreIds: m.genre_ids,
 		year: Number.isInteger(released) && released > 0 ? released : null,
+		popularity: typeof m.popularity === 'number' ? m.popularity : null,
 	};
 }
 

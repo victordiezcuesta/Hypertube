@@ -6,7 +6,7 @@ const PAGE_SIZE = 20;
 
 // Lista cerrada de columnas: nunca metemos en el SQL texto del usuario
 const SORT_COLUMNS: Record<SortKey, string> = {
-	popularity: 'downloads',
+	popularity: 'tmdb_popularity',
 	name: 'lower(title)',
 	rating: 'imdb_rating',
 	year: 'year',
@@ -56,9 +56,17 @@ async function enrichMovie(m: { id: number; title: string; year: number | null; 
 				poster = COALESCE($2, poster),
 				genre_ids = $3,
 				year = COALESCE(year, $4),
+				tmdb_popularity = $5,
 				tmdb_checked = true
-			WHERE id = $5`,
-			[found?.rating ?? null, found?.poster ?? null, found?.genreIds ?? [], found?.year ?? null, m.id],
+			WHERE id = $6`,
+			[
+				found?.rating ?? null,
+				found?.poster ?? null,
+				found?.genreIds ?? [],
+				found?.year ?? null,
+				found?.popularity ?? null,
+				m.id,
+			],
 		);
 	}
 	catch (err)
