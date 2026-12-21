@@ -12,6 +12,14 @@ export interface Genre
 	name: string;
 }
 
+export interface TmdbMatch
+{
+	rating: number | null;
+	poster: string | null;
+	genreIds: number[];
+	year: number | null;
+}
+
 interface TmdbMovie
 {
 	title: string;
@@ -47,10 +55,29 @@ function normalize(title: string)
 	return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 }
 
-// Busca la ficha de una película. Devuelve null si no hay una que coincida
-export async function findMovie(title: string, year: number | null)
+function toMatch(m: TmdbMovie): TmdbMatch
 {
-	const clean = title.replace(/\(.*?\)|\[.*?\]/g, '').trim(); // quita "(1968)" y similares
+	const released = Number((m.release_date ?? '').slice(0, 4));
+	return {
+		rating: m.vote_average > 0 ? Math.round(m.vote_average * 10) / 10 : null,
+		poster: m.poster_path ? `${IMAGE_URL}${m.poster_path}` : null,
+		genreIds: m.genre_ids,
+		year: Number.isInteger(released) && released > 0 ? released : null,
+	};
+}
+
+// Busca por id de IMDb (tt...). Es la forma fiable: no depende del título
+export async function findMovieByImdbId(imdbId: string): Promise<TmdbMatch | null>
+{
+	const data = await tmdb<{ movie_results: TmdbMovie[] }>(`/find/${imdbId}`, { external_source: 'imdb_id' });
+	const m = data.movie_results[0];
+	return m ? toMatch(m) : null;
+}
+
+// Busca por título cuando no tenemos id de IMDb
+export async function findMovie(title: string, year: number | null): Promise<TmdbMatch | null>
+{
+	const clean = title.replace(/\(.*?\)|\[.*?\]/g, '').trim();
 	if (!clean)
 		return null;
 
@@ -63,14 +90,7 @@ export async function findMovie(title: string, year: number | null)
 		return sameTitle && (year === null || Math.abs(released - year) <= 1);
 	});
 
-	if (!match)
-		return null;
-
-	return {
-		rating: match.vote_average > 0 ? Math.round(match.vote_average * 10) / 10 : null,
-		poster: match.poster_path ? `${IMAGE_URL}${match.poster_path}` : null,
-		genreIds: match.genre_ids,
-	};
+	return match ? toMatch(match) : null;
 }
 
 export async function getGenres(): Promise<Genre[]>

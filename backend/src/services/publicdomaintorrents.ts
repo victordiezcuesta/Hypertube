@@ -1,6 +1,7 @@
 import * as cheerio from 'cheerio';
 
 import { pool } from '../db/pool';
+import { enrichMovies } from './library';
 
 const DELAY_MS = 1000; // pausa entre fichas para no saturar la web
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -184,7 +185,7 @@ export function syncPublicDomainTorrents()
 				}
 				await sleep(DELAY_MS);
 			}
-
+			await enrichMovies();
 			console.log('publicdomaintorrents: sincronización terminada');
 		})().finally(() => {
 			pdtSync = null;

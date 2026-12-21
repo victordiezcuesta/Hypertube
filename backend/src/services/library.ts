@@ -1,5 +1,5 @@
 import { pool } from '../db/pool';
-import { findMovie, type SortDir, type SortKey } from './tmdb';
+import { findMovie, findMovieByImdbId, type SortDir, type SortKey } from './tmdb';
 import { getPopularArchive, searchArchive, toWords, type SourceMovie } from './archive';
 
 const PAGE_SIZE = 20;
@@ -42,16 +42,23 @@ export async function saveMovies(movies: SourceMovie[])
 		);
 	}
 }
-
-async function enrichMovie(m: { id: number; title: string; year: number | null })
+async function enrichMovie(m: { id: number; title: string; year: number | null; imdb_id: string | null })
 {
 	try
 	{
-		const found = await findMovie(m.title, m.year);
+		// Primero por id de IMDb; si no hay o no encuentra nada, por título
+		const found = (m.imdb_id ? await findMovieByImdbId(m.imdb_id) : null)
+			?? await findMovie(m.title, m.year);
+
 		await pool.query(
-			`UPDATE movies SET imdb_rating = $1, poster = COALESCE($2, poster), genre_ids = $3, tmdb_checked = true
-			WHERE id = $4`,
-			[found?.rating ?? null, found?.poster ?? null, found?.genreIds ?? [], m.id],
+			`UPDATE movies SET
+				imdb_rating = $1,
+				poster = COALESCE($2, poster),
+				genre_ids = $3,
+				year = COALESCE(year, $4),
+				tmdb_checked = true
+			WHERE id = $5`,
+			[found?.rating ?? null, found?.poster ?? null, found?.genreIds ?? [], found?.year ?? null, m.id],
 		);
 	}
 	catch (err)
@@ -61,9 +68,9 @@ async function enrichMovie(m: { id: number; title: string; year: number | null }
 }
 
 // Completa las películas pendientes, de 5 en 5 para no saturar TMDb
-async function enrichMovies()
+export async function enrichMovies()
 {
-	const { rows } = await pool.query('SELECT id, title, year FROM movies WHERE NOT tmdb_checked');
+	const { rows } = await pool.query('SELECT id, title, year, imdb_id FROM movies WHERE NOT tmdb_checked');
 
 	for (let i = 0; i < rows.length; i += 5)
 		await Promise.all(rows.slice(i, i + 5).map(enrichMovie));
