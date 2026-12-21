@@ -4,11 +4,22 @@ import fs from 'node:fs/promises';
 import { config } from '../config';
 
 const RPC_URL = 'http://127.0.0.1:6800/jsonrpc';
+const MAX_TORRENT_BYTES = 2 * 1024 * 1024; // un .torrent de película no pasa de unos KB
 
 // Las descargas van aquí. Cuando terminan, se mueven a /storage/movies
 export const DOWNLOAD_DIR = '/storage/incomplete';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Estado de una descarga: nombre, tamaño total y progreso
+export interface DownloadStatus
+{
+	gid: string;
+	status: string;
+	totalLength: number;
+	completedLength: number;
+	name: string | null;
+}
 
 // Llamada JSON-RPC a aria2. El secreto va como primer parámetro ("token:...")
 export async function rpc<T>(method: string, params: unknown[] = []): Promise<T>
@@ -73,4 +84,59 @@ export async function startAria2()
 	}
 
 	throw new Error('aria2 no respondió tras arrancar');
+}
+
+// Descarga el .torrent desde la URL guardada en la base de datos. Solo acepta respuestas que empiezan como un torrent (bencode: "d...").
+export async function fetchTorrentFile(url: string): Promise<Buffer>
+{
+	const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+	if (!res.ok)
+		throw new Error(`No se pudo descargar el .torrent (${res.status})`);
+
+	const buf = Buffer.from(await res.arrayBuffer());
+	if (buf.length === 0 || buf.length > MAX_TORRENT_BYTES)
+		throw new Error('El .torrent tiene un tamaño no válido');
+	if (buf[0] !== 0x64) // 'd': el diccionario bencode con el que empiezan todos los .torrent
+		throw new Error('La respuesta no es un fichero .torrent');
+
+	return buf;
+}
+
+// Añade el torrent en pausa para conocer su nombre y tamaño sin empezar a descargar. Devuelve el gid de aria2 (identificador de la descarga).
+export async function addPaused(torrent: Buffer): Promise<string>
+{
+	return rpc<string>('aria2.addTorrent', [torrent.toString('base64'), [], { pause: 'true' }]);
+}
+
+export async function tellStatus(gid: string): Promise<DownloadStatus>
+{
+	const s = await rpc<{
+		gid: string;
+		status: string;
+		totalLength: string;
+		completedLength: string;
+		bittorrent?: { info?: { name?: string } };
+	}>('aria2.tellStatus', [gid]);
+
+	return {
+		gid: s.gid,
+		status: s.status,
+		totalLength: Number(s.totalLength),
+		completedLength: Number(s.completedLength),
+		name: s.bittorrent?.info?.name ?? null,
+	};
+}
+
+// Cancela y elimina una descarga de aria2
+export async function removeDownload(gid: string): Promise<void>
+{
+	await rpc('aria2.forceRemove', [gid]).catch(() => {});
+	await rpc('aria2.removeDownloadResult', [gid]).catch(() => {});
+}
+
+// Tamaño total en bytes sumando los ficheros del torrent. Más fiable que totalLength de tellStatus cuando la descarga está en pausa.
+export async function totalSize(gid: string): Promise<number>
+{
+	const files = await rpc<{ path: string; length: string }[]>('aria2.getFiles', [gid]);
+	return files.reduce((sum, f) => sum + Number(f.length), 0);
 }
