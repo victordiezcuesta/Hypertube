@@ -193,3 +193,16 @@ export function syncPublicDomainTorrents()
 	}
 	return pdtSync;
 }
+
+// Sincroniza solo si todavía no hay películas de esta fuente en la base de datos
+export async function syncIfEmpty()
+{
+	const { rows } = await pool.query(
+		"SELECT 1 FROM movies WHERE source = 'publicdomaintorrents' LIMIT 1",
+	);
+
+	if (rows[0])
+		return;
+
+	await syncPublicDomainTorrents();
+}
