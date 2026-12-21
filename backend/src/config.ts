@@ -26,4 +26,5 @@ export const config = {
 	fortyTwoClientId: required('FT_CLIENT_ID'),
 	fortyTwoClientSecret: required('FT_CLIENT_SECRET'),
 	tmdbToken: required('TMDB_TOKEN'),
+	maxStorageBytes: Number(process.env.MAX_STORAGE_GB ?? 5) * 1024 ** 3,
 };

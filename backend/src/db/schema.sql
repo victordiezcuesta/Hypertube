@@ -42,6 +42,8 @@ CREATE TABLE movies (
   synopsis TEXT,
   imdb_id TEXT,
   tmdb_popularity NUMERIC,
+  file_size BIGINT,
+  downloaded_at TIMESTAMPTZ,
   UNIQUE (source, source_id)
 );
 
