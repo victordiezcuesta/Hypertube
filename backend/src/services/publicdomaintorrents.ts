@@ -1,10 +1,16 @@
 import * as cheerio from 'cheerio';
 
+import { pool } from '../db/pool';
+
+const DELAY_MS = 1000; // pausa entre fichas para no saturar la web
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const BASE_URL = 'https://www.publicdomaintorrents.info';
 const ALL_URL = `${BASE_URL}/nshowcat.html?category=ALL`;
 
 // Etiquetas y textos fijos de la ficha que nunca son sinopsis ni género
 const LABEL_RE = /^(Categories:|User rating:|User Comments:|Internet Movie|Click |I cant find|Not Yet Rated|\d+(\.\d+)?$)/;
+
+let pdtSync: Promise<void> | null = null;
 
 export interface PdtMovieLink
 {
@@ -136,4 +142,53 @@ export function parseMovie(movieId: number, html: string): PdtMovieDetail
 		imdbId,
 		torrentUrl,
 	};
+}
+
+// Guarda o actualiza una ficha en la tabla movies
+async function saveDetail(title: string, d: PdtMovieDetail)
+{
+	if (!d.torrentUrl)
+		return; // sin enlace .torrent no hay nada que descargar
+
+	await pool.query(
+		`INSERT INTO movies (source, source_id, title, torrent_url, synopsis, imdb_id)
+		VALUES ('publicdomaintorrents', $1, $2, $3, $4, $5)
+		ON CONFLICT (source, source_id) DO UPDATE SET
+			title = EXCLUDED.title,
+			torrent_url = EXCLUDED.torrent_url,
+			synopsis = EXCLUDED.synopsis,
+			imdb_id = EXCLUDED.imdb_id`,
+		[String(d.movieId), title, d.torrentUrl, d.synopsis, d.imdbId],
+	);
+}
+
+// Recorre todo el catálogo una vez. Si ya está corriendo, devuelve la misma promesa
+export function syncPublicDomainTorrents()
+{
+	if (!pdtSync)
+	{
+		pdtSync = (async () => {
+			const list = await fetchListing();
+			console.log(`publicdomaintorrents: ${list.length} fichas por sincronizar`);
+
+			for (const item of list)
+			{
+				try
+				{
+					const detail = await fetchMovie(item.movieId);
+					await saveDetail(item.title, detail);
+				}
+				catch (err)
+				{
+					console.error(`publicdomaintorrents movieid=${item.movieId}:`, err);
+				}
+				await sleep(DELAY_MS);
+			}
+
+			console.log('publicdomaintorrents: sincronización terminada');
+		})().finally(() => {
+			pdtSync = null;
+		});
+	}
+	return pdtSync;
 }
