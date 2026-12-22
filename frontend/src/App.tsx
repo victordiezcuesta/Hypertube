@@ -11,6 +11,7 @@ import ResetPassword from './pages/ResetPassword';
 import EditProfile from './pages/EditProfile';
 import Users from './pages/Users';
 import UserProfile from './pages/UserProfile';
+import MovieDetail from './pages/MovieDetail';
 
 export default function App()
 {
@@ -27,6 +28,7 @@ export default function App()
 					<Route path="/profile" element={<EditProfile />} />
 					<Route path="/users" element={<Users />} />
 					<Route path="/users/:id" element={<UserProfile />} />
+					<Route path="/movies/:id" element={<MovieDetail />} />
 				</Route>
 			</Route>
 		</Routes>

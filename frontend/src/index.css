@@ -199,3 +199,32 @@ select {
 .filters label {
 	font-size: 0.85rem;
 }
+
+.movie-detail {
+	display: flex;
+	gap: 1.5rem;
+	flex-wrap: wrap;
+}
+
+.movie-detail-poster {
+	width: 220px;
+	max-width: 100%;
+	aspect-ratio: 2 / 3;
+	object-fit: cover;
+	border-radius: 6px;
+}
+
+.credits {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 0.4rem 1rem;
+	margin: 0;
+}
+
+.credits dt {
+	font-weight: 600;
+}
+
+.credits dd {
+	margin: 0;
+}
