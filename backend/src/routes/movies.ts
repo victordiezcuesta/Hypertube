@@ -1,7 +1,7 @@
 import { Router } from 'express';
 
 import { requireAuth } from '../middleware/auth';
-import { getGenres, type SortDir, type SortKey } from '../services/tmdb';
+import { getGenres, getMovieDetails, type SortDir, type SortKey, type TmdbDetails } from '../services/tmdb';
 import { listMovies, syncCatalog, searchSources, getMovie } from '../services/library';
 
 export const moviesRouter = Router();
@@ -80,7 +80,22 @@ moviesRouter.get('/:id', async (req, res) => {
 			res.status(404).json({ error: 'Movie not found' });
 			return;
 		}
-		res.json({ movie });
+
+		// Si TMDb falla, devolvemos la ficha sin duración ni reparto
+		let details: TmdbDetails | null = null;
+		if (movie.tmdb_id)
+		{
+			try
+			{
+				details = await getMovieDetails(movie.tmdb_id);
+			}
+			catch (err)
+			{
+				console.error(err);
+			}
+		}
+
+		res.json({ movie: { ...movie, ...details } });
 	}
 	catch (err)
 	{

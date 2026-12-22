@@ -6,6 +6,24 @@ const IMAGE_URL = 'https://image.tmdb.org/t/p/w342';
 export type SortKey = 'popularity' | 'name' | 'rating' | 'year';
 export type SortDir = 'asc' | 'desc';
 
+export interface TmdbMatch
+{
+	tmdbId: number;
+	rating: number | null;
+	poster: string | null;
+	genreIds: number[];
+	year: number | null;
+	popularity: number | null;
+}
+
+export interface TmdbDetails
+{
+	runtime: number | null; // minutos
+	director: string[];
+	producers: string[];
+	cast: string[];
+}
+
 export interface Genre
 {
 	id: number;
@@ -21,8 +39,23 @@ export interface TmdbMatch
 	popularity: number | null;
 }
 
+export interface TmdbDetails
+{
+	runtime: number | null; // minutos
+	director: string[];
+	producers: string[];
+	cast: string[];
+}
+
+interface TmdbCredits
+{
+	cast: { name: string; order: number }[];
+	crew: { name: string; job: string }[];
+}
+
 interface TmdbMovie
 {
+	id: number;
 	title: string;
 	original_title: string;
 	release_date?: string;
@@ -61,6 +94,7 @@ function toMatch(m: TmdbMovie): TmdbMatch
 {
 	const released = Number((m.release_date ?? '').slice(0, 4));
 	return {
+		tmdbId: m.id,
 		rating: m.vote_average > 0 ? Math.round(m.vote_average * 10) / 10 : null,
 		poster: m.poster_path ? `${IMAGE_URL}${m.poster_path}` : null,
 		genreIds: m.genre_ids,
@@ -101,4 +135,25 @@ export async function getGenres(): Promise<Genre[]>
 	if (!genresCache)
 		genresCache = (await tmdb<{ genres: Genre[] }>('/genre/movie/list')).genres;
 	return genresCache;
+}
+
+// Duración y reparto de una película. append_to_response=credits trae los créditos en la misma petición
+export async function getMovieDetails(tmdbId: number): Promise<TmdbDetails>
+{
+	const data = await tmdb<{ runtime: number | null; credits: TmdbCredits }>(
+		`/movie/${tmdbId}`,
+		{ append_to_response: 'credits' },
+	);
+
+	const crew = data.credits.crew;
+
+	return {
+		runtime: data.runtime || null,
+		director: crew.filter((c) => c.job === 'Director').map((c) => c.name),
+		producers: crew.filter((c) => c.job === 'Producer').map((c) => c.name),
+		cast: [...data.credits.cast]
+			.sort((a, b) => a.order - b.order)
+			.slice(0, 10)
+			.map((c) => c.name),
+	};
 }

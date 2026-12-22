@@ -57,14 +57,16 @@ async function enrichMovie(m: { id: number; title: string; year: number | null; 
 				genre_ids = $3,
 				year = COALESCE(year, $4),
 				tmdb_popularity = $5,
+				tmdb_id = $6,
 				tmdb_checked = true
-			WHERE id = $6`,
+			WHERE id = $7`,
 			[
 				found?.rating ?? null,
 				found?.poster ?? null,
 				found?.genreIds ?? [],
 				found?.year ?? null,
 				found?.popularity ?? null,
+				found?.tmdbId ?? null,
 				m.id,
 			],
 		);
@@ -137,7 +139,7 @@ export async function listMovies(o: ListOptions)
 export async function getMovie(id: number)
 {
 	const { rows } = await pool.query(
-		`SELECT id, title, year, imdb_rating::float8 AS rating, poster, synopsis, genre_ids
+		`SELECT id, title, year, imdb_rating::float8 AS rating, poster, synopsis, genre_ids, tmdb_id
 		FROM movies WHERE id = $1`,
 		[id],
 	);

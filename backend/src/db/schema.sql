@@ -45,6 +45,7 @@ CREATE TABLE movies (
   file_size BIGINT,
   downloaded_at TIMESTAMPTZ,
   aria2_gid TEXT,
+  tmdb_id INT,
   UNIQUE (source, source_id)
 );
 
