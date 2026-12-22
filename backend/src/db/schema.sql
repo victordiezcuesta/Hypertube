@@ -44,6 +44,7 @@ CREATE TABLE movies (
   tmdb_popularity NUMERIC,
   file_size BIGINT,
   downloaded_at TIMESTAMPTZ,
+  aria2_gid TEXT,
   UNIQUE (source, source_id)
 );
 

@@ -1,10 +1,13 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
+import { openSync } from 'node:fs';
 
 import { config } from '../config';
 
 const RPC_URL = 'http://127.0.0.1:6800/jsonrpc';
 const MAX_TORRENT_BYTES = 2 * 1024 * 1024; // un .torrent de película no pasa de unos KB
+const LOG_FILE = '/storage/aria2.log';
+const VIDEO_PREFERENCE = ['.mp4', '.webm', '.mkv', '.avi', '.ogv'];
 
 // Las descargas van aquí. Cuando terminan, se mueven a /storage/movies
 export const DOWNLOAD_DIR = '/storage/incomplete';
@@ -55,14 +58,15 @@ async function isRunning(): Promise<boolean>
 	}
 }
 
-// Arranca aria2c si no está escuchando. Si tsx watch reinicia el backend,
-// reutiliza el aria2 que ya corre en lugar de intentar arrancar otro.
 export async function startAria2()
 {
 	await fs.mkdir(DOWNLOAD_DIR, { recursive: true });
 
 	if (await isRunning())
 		return;
+
+	// El log va a un fichero, no a una tubería: si el proceso padre muere, aria2 no se rompe
+	const logFd = openSync(LOG_FILE, 'a');
 
 	const child = spawn('aria2c', [
 		'--enable-rpc',
@@ -72,9 +76,13 @@ export async function startAria2()
 		'--seed-time=0',
 		'--seed-ratio=0',
 		'--quiet=true',
-	], { stdio: ['ignore', 'ignore', 'pipe'] });
+	], {
+		detached: true,               // aria2 vive aunque muera el proceso que lo arrancó
+		stdio: ['ignore', logFd, logFd],
+	});
 
 	child.on('error', (err) => console.error('aria2c no se pudo arrancar:', err));
+	child.unref();                    // el backend no espera a aria2
 
 	for (let i = 0; i < 40; i++)
 	{
@@ -83,7 +91,8 @@ export async function startAria2()
 			return;
 	}
 
-	throw new Error('aria2 no respondió tras arrancar');
+	const log = await fs.readFile(LOG_FILE, 'utf8').catch(() => '');
+	throw new Error(`aria2 no respondió tras arrancar. Últimas líneas del log: ${log.slice(-500)}`);
 }
 
 // Descarga el .torrent desde la URL guardada en la base de datos. Solo acepta respuestas que empiezan como un torrent (bencode: "d...").
@@ -137,12 +146,39 @@ export async function removeDownload(gid: string): Promise<void>
 // Tamaño total en bytes sumando los ficheros del torrent. Más fiable que totalLength de tellStatus cuando la descarga está en pausa.
 export async function totalSize(gid: string): Promise<number>
 {
-	const files = await rpc<{ path: string; length: string }[]>('aria2.getFiles', [gid]);
-	return files.reduce((sum, f) => sum + Number(f.length), 0);
+	const files = await rpc<{ path: string; length: string; selected: string }[]>('aria2.getFiles', [gid]);
+	return files
+		.filter((f) => f.selected === 'true')
+		.reduce((sum, f) => sum + Number(f.length), 0);
 }
 
 // Reanuda una descarga que estaba en pausa
 export async function resume(gid: string): Promise<void>
 {
 	await rpc('aria2.unpause', [gid]);
+}
+
+// Devuelve el índice (base 1, como aria2) del vídeo que queremos bajar
+export async function pickVideoFile(gid: string): Promise<number | null>
+{
+	const files = await rpc<{ index: string; path: string; length: string }[]>('aria2.getFiles', [gid]);
+
+	// Primero por formato preferido; dentro del mismo formato, el más grande
+	for (const ext of VIDEO_PREFERENCE)
+	{
+		const match = files
+			.filter((f) => f.path.toLowerCase().endsWith(ext))
+			.sort((a, b) => Number(b.length) - Number(a.length))[0];
+
+		if (match)
+			return Number(match.index);
+	}
+
+	return null;
+}
+
+// Deja seleccionado solo el fichero indicado
+export async function selectOnlyFile(gid: string, index: number): Promise<void>
+{
+	await rpc('aria2.changeOption', [gid, { 'select-file': String(index) }]);
 }

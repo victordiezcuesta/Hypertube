@@ -1,9 +1,6 @@
-import fs from 'node:fs/promises';
-import path from 'node:path';
-
 import { pool } from '../db/pool';
 import { ensureSpace } from './storage';
-import { fetchTorrentFile, addPaused, totalSize, resume, removeDownload, DOWNLOAD_DIR } from './aria2';
+import { startAria2, fetchTorrentFile, addPaused, totalSize, resume, removeDownload, rpc, pickVideoFile, selectOnlyFile, DOWNLOAD_DIR } from './aria2';
 
 export interface StartResult
 {
@@ -11,10 +8,11 @@ export interface StartResult
 	movieId: number;
 }
 
-// Empieza la descarga de una película del catálogo.
-// Si ya está en el servidor, no vuelve a bajarla.
+// Empieza la descarga de una película del catálogo. Si ya está en el servidor, no vuelve a bajarla.
 export async function startDownload(movieId: number): Promise<StartResult>
 {
+	await startAria2(); // idempotente: si ya corre, no hace nada
+
 	const { rows } = await pool.query(
 		'SELECT id, file_path, torrent_url, downloaded_at FROM movies WHERE id = $1',
 		[movieId],
@@ -36,23 +34,43 @@ export async function startDownload(movieId: number): Promise<StartResult>
 	const torrent = await fetchTorrentFile(movie.torrent_url);
 	const gid = await addPaused(torrent);
 
+	await pool.query('UPDATE movies SET aria2_gid = $1 WHERE id = $2', [gid, movieId]);
 	try
 	{
-		// Esperamos a que aria2 lea los metadatos antes de conocer el tamaño
+		// Esperamos a tener la lista de ficheros (metadatos)
+		await waitForFiles(gid);
+
+		const videoIndex = await pickVideoFile(gid);
+		if (videoIndex === null)
+			throw new Error('El torrent no contiene ningún vídeo compatible');
+
+		await selectOnlyFile(gid, videoIndex);
+
 		const size = await waitForSize(gid);
-
-		// Pedimos sitio antes de bajar nada. Si no hay, ensureSpace lanza error
 		await ensureSpace(size, movieId);
-
 		await resume(gid);
 	}
 	catch (err)
 	{
 		await removeDownload(gid);
+		await pool.query('UPDATE movies SET aria2_gid = NULL WHERE id = $1', [movieId]);
 		throw err;
 	}
 
 	return { status: 'downloading', movieId };
+}
+
+// Espera a que aria2 tenga la lista de ficheros del torrent (metadatos leídos)
+async function waitForFiles(gid: string): Promise<void>
+{
+	for (let i = 0; i < 20; i++)
+	{
+		const files = await rpc<{ path: string }[]>('aria2.getFiles', [gid]);
+		if (files.length > 0)
+			return;
+		await new Promise((r) => setTimeout(r, 500));
+	}
+	throw new Error('aria2 no leyó la lista de ficheros del torrent');
 }
 
 // Espera a que aria2 tenga la lista de ficheros del torrent (puede tardar un poco)
