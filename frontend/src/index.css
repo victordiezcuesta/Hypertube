@@ -228,3 +228,9 @@ select {
 .credits dd {
 	margin: 0;
 }
+
+.movie-card a {
+	color: inherit;
+	text-decoration: none;
+	display: block;
+}
