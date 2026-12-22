@@ -132,3 +132,14 @@ export async function listMovies(o: ListOptions)
 
 	return { movies: rows, page: o.page, totalPages: Math.ceil(count.rows[0].total / PAGE_SIZE) };
 }
+
+// Devuelve la ficha de una película, o null si no existe
+export async function getMovie(id: number)
+{
+	const { rows } = await pool.query(
+		`SELECT id, title, year, imdb_rating::float8 AS rating, poster, synopsis, genre_ids
+		FROM movies WHERE id = $1`,
+		[id],
+	);
+	return rows[0] ?? null;
+}

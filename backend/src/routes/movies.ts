@@ -2,7 +2,7 @@ import { Router } from 'express';
 
 import { requireAuth } from '../middleware/auth';
 import { getGenres, type SortDir, type SortKey } from '../services/tmdb';
-import { listMovies, syncCatalog, searchSources } from '../services/library';
+import { listMovies, syncCatalog, searchSources, getMovie } from '../services/library';
 
 export const moviesRouter = Router();
 
@@ -60,6 +60,32 @@ moviesRouter.get('/genres', async (_req, res) => {
 	{
 		console.error(err);
 		res.status(502).json({ error: 'Could not reach the movie service' });
+	}
+});
+
+// GET /movies/:id: ficha de una película (no inicia ninguna descarga)
+moviesRouter.get('/:id', async (req, res) => {
+	const id = Number(req.params.id);
+	if (!Number.isInteger(id) || id <= 0)
+	{
+		res.status(400).json({ error: 'Invalid movie id' });
+		return;
+	}
+
+	try
+	{
+		const movie = await getMovie(id);
+		if (!movie)
+		{
+			res.status(404).json({ error: 'Movie not found' });
+			return;
+		}
+		res.json({ movie });
+	}
+	catch (err)
+	{
+		console.error(err);
+		res.status(500).json({ error: 'Internal error' });
 	}
 });
 
