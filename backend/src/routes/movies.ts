@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth';
 import { getGenres, getMovieDetails, type SortDir, type SortKey, type TmdbDetails } from '../services/tmdb';
 import { listMovies, syncCatalog, searchSources, getMovie } from '../services/library';
+import { startDownload } from '../services/downloads';
 
 export const moviesRouter = Router();
 
@@ -60,6 +61,34 @@ moviesRouter.get('/genres', async (_req, res) => {
 	{
 		console.error(err);
 		res.status(502).json({ error: 'Could not reach the movie service' });
+	}
+});
+
+// POST /movies/:id/download: empieza a bajar la película en el servidor
+moviesRouter.post('/:id/download', async (req, res) => {
+	const id = Number(req.params.id);
+	if (!Number.isInteger(id) || id <= 0)
+	{
+		res.status(400).json({ error: 'Invalid movie id' });
+		return;
+	}
+
+	try
+	{
+		const result = await startDownload(id);
+		// 200 si ya estaba en el servidor, 202 si la descarga acaba de empezar
+		res.status(result.status === 'ready' ? 200 : 202).json(result);
+	}
+	catch (err)
+	{
+		if (err instanceof Error && err.message === 'Película no encontrada')
+		{
+			res.status(404).json({ error: err.message });
+			return;
+		}
+
+		console.error(err);
+		res.status(500).json({ error: 'Could not start the download' });
 	}
 });
 
