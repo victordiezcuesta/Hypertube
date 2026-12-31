@@ -1,6 +1,7 @@
 import { pool } from '../db/pool';
 import { ensureSpace } from './storage';
-import { startAria2, fetchTorrentFile, addPaused, totalSize, resume, removeDownload, rpc, pickVideoFile, selectOnlyFile, DOWNLOAD_DIR } from './aria2';
+import { startAria2, fetchTorrentFile, addPaused, totalSize, resume, removeDownload, rpc, pickVideoFile, selectOnlyFile, DOWNLOAD_DIR, findByInfoHash } from './aria2';
+import { infoHashOf } from '../utils/torrent';
 
 export interface StartResult
 {
@@ -32,6 +33,16 @@ export async function startDownload(movieId: number): Promise<StartResult>
 		throw new Error('Esta película no tiene enlace de descarga');
 
 	const torrent = await fetchTorrentFile(movie.torrent_url);
+
+	// Si aria2 ya tiene este torrent, reutilizamos esa descarga en vez de añadir otra
+	const existingGid = await findByInfoHash(infoHashOf(torrent));
+	if (existingGid)
+	{
+		await pool.query('UPDATE movies SET aria2_gid = $1 WHERE id = $2', [existingGid, movieId]);
+		await resume(existingGid).catch(() => {}); // si ya estaba activa, aria2 da error y no pasa nada
+		return { status: 'downloading', movieId };
+	}
+
 	const gid = await addPaused(torrent);
 
 	await pool.query('UPDATE movies SET aria2_gid = $1 WHERE id = $2', [gid, movieId]);

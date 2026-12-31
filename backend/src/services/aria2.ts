@@ -188,3 +188,15 @@ export async function selectOnlyFile(gid: string, index: number): Promise<void>
 {
 	await rpc('aria2.changeOption', [gid, { 'select-file': String(index) }]);
 }
+
+// Busca si aria2 ya tiene esa descarga (activa, en cola o parada) y devuelve su gid
+export async function findByInfoHash(infoHash: string): Promise<string | null>
+{
+	const lists = await Promise.all([
+		rpc<{ gid: string; infoHash: string }[]>('aria2.tellActive'),
+		rpc<{ gid: string; infoHash: string }[]>('aria2.tellWaiting', [0, 1000]),
+		rpc<{ gid: string; infoHash: string }[]>('aria2.tellStopped', [0, 1000]),
+	]);
+
+	return lists.flat().find((d) => d.infoHash === infoHash)?.gid ?? null;
+}
