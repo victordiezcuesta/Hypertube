@@ -14,7 +14,7 @@ export const DOWNLOAD_DIR = '/storage/incomplete';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Estado de una descarga: nombre, tamaño total y progreso
+// Estado de una descarga: nombre, tamaño total, progreso y motivo de error si lo hay
 export interface DownloadStatus
 {
 	gid: string;
@@ -22,6 +22,8 @@ export interface DownloadStatus
 	totalLength: number;
 	completedLength: number;
 	name: string | null;
+	errorCode: string | null;
+	errorMessage: string | null;
 }
 
 // Llamada JSON-RPC a aria2. El secreto va como primer parámetro ("token:...")
@@ -124,6 +126,8 @@ export async function tellStatus(gid: string): Promise<DownloadStatus>
 		status: string;
 		totalLength: string;
 		completedLength: string;
+		errorCode?: string;
+		errorMessage?: string;
 		bittorrent?: { info?: { name?: string } };
 	}>('aria2.tellStatus', [gid]);
 
@@ -133,6 +137,8 @@ export async function tellStatus(gid: string): Promise<DownloadStatus>
 		totalLength: Number(s.totalLength),
 		completedLength: Number(s.completedLength),
 		name: s.bittorrent?.info?.name ?? null,
+		errorCode: s.errorCode ?? null,
+		errorMessage: s.errorMessage ?? null,
 	};
 }
 

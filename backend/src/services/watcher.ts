@@ -61,7 +61,10 @@ async function tick()
 				}
 				else if (status.status === 'error' || status.status === 'removed')
 				{
-					console.error(`watcher: la descarga de la película ${row.id} falló (${status.status})`);
+					console.error(
+						`watcher: película ${row.id}: descarga ${status.status}` +
+						` (código ${status.errorCode ?? '?'}): ${status.errorMessage ?? 'sin mensaje'}`,
+					);
 					await removeDownload(row.aria2_gid);
 					await pool.query('UPDATE movies SET aria2_gid = NULL WHERE id = $1', [row.id]);
 				}
